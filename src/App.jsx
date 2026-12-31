@@ -1,17 +1,39 @@
 
 import React, { useState } from 'react';
+import emailjs from '@emailjs/browser';
+
 import {
   Menu, X, ArrowUpRight, BookOpen, GraduationCap, Microscope,
   Globe, FileText, ClipboardCheck, ShieldCheck, MessageCircle,
-  Mail, Send, ExternalLink, Star, CheckCircle2
+  Mail, Send, ExternalLink, Star, CheckCircle2, Bird
 } from 'lucide-react';
 
+// EMAILJS CONFIGURATION
 const EMAIL = 'saratech2023@gmail.com';
 const WA = '918668100785';
 
-const wa = (msg = 'Hello ST Research Academy. I would like to know about your research services.') =>
-  `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
+const SERVICE_ID = 'service_71i7fid';
+const TEMPLATE_ID = 'template_yyffs9l';
+const PUBLIC_KEY = 'YkrzSsmnYPlRutKHy';
 
+const wa = (
+  msg = 'Hello ST Research Academy. I would like to know about your research services.'
+) => `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
+
+// ACADEMY EMBLEM
+function AcademyMark({ size = 55 }) {
+  return (
+    <div
+      className="academyMark"
+      style={{ width: size, height: size }}
+      aria-label="ST Research Academy emblem"
+    >
+      <Bird size={size * 0.68} strokeWidth={1.6} />
+    </div>
+  );
+}
+
+// RESEARCH SERVICES
 const services = [
   {
     icon: FileText,
@@ -82,46 +104,103 @@ function App() {
   const [menu, setMenu] = useState(false);
   const [modal, setModal] = useState('');
   const [form, setForm] = useState(initialForm);
+
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
 
   const update = (e) => {
-    setForm({
-      ...form,
-      [e.target.name]: e.target.value
-    });
+    const { name, value } = e.target;
+
+    setForm(prev => ({
+      ...prev,
+      [name]: value
+    }));
+
+    setSent(false);
+    setError('');
   };
 
-  // Opens the visitor's configured email application.
-  const submit = (e) => {
+  // EMAILJS SUBMISSION
+  const submit = async (e) => {
     e.preventDefault();
 
-    const subject = 'ST Research Academy - Research Service Enquiry';
+    if (sending) return;
 
-    const body = `
-ST RESEARCH ACADEMY ENQUIRY
+    setSending(true);
+    setSent(false);
+    setError('');
 
-Name: ${form.name}
-Email: ${form.email}
-Phone: ${form.phone}
-Discipline: ${form.discipline}
-Service: ${form.service}
+    try {
+      const templateParams = {
+        name: form.name,
+        email: form.email,
+        phone: form.phone || 'Not provided',
+        discipline: form.discipline || 'Not specified',
+        service: form.service || 'Not specified',
+        message: form.message,
+        time: new Date().toLocaleString('en-IN')
+      };
 
-Research Requirement:
-${form.message}
-    `;
+      await emailjs.send(
+        SERVICE_ID,
+        TEMPLATE_ID,
+        templateParams,
+        PUBLIC_KEY
+      );
 
-    const mailtoLink =
-      `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      setSent(true);
+      setForm(initialForm);
 
-    window.location.href = mailtoLink;
+    } catch (err) {
+      console.error('EmailJS submission error:', err);
 
-    setSent(true);
+      setError(
+        'Your enquiry could not be sent. Please try again or contact us through WhatsApp.'
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   const open = (type) => {
     setModal(type);
     setSent(false);
+    setError('');
   };
+
+  const closeModal = () => {
+    setModal('');
+    setSent(false);
+    setError('');
+  };
+
+  const submitButton = (label = 'Send enquiry') => (
+    <button
+      className="primary"
+      type="submit"
+      disabled={sending}
+    >
+      {sending ? 'Sending enquiry...' : label}
+      <Send size={15} />
+    </button>
+  );
+
+  const submissionStatus = (
+    <>
+      {sent && (
+        <small className="successMessage" role="status">
+          Your enquiry has been sent successfully! Our team will contact you soon.
+        </small>
+      )}
+
+      {error && (
+        <small className="errorMessage" role="alert">
+          {error}
+        </small>
+      )}
+    </>
+  );
 
   return (
     <div className="app">
@@ -132,10 +211,7 @@ ${form.message}
       <header className="nav">
 
         <a className="brand" href="#home">
-          <img
-            src="/phoenix-emblem.png"
-            alt="ST Research Academy Phoenix Emblem"
-          />
+          <AcademyMark size={52} />
 
           <span>
             <b>ST RESEARCH ACADEMY</b>
@@ -221,10 +297,7 @@ ${form.message}
             <div className="orbit orbit1"></div>
             <div className="orbit orbit2"></div>
 
-            <img
-              src="/phoenix-emblem.png"
-              alt="Golden and blue phoenix emblem of ST Research Academy"
-            />
+            <AcademyMark size={230} />
 
             <div className="artTag">
               RISE THROUGH RESEARCH
@@ -337,7 +410,7 @@ ${form.message}
 
                   <button
                     onClick={() => {
-                      setForm({ ...form, service: s.title });
+                      setForm(prev => ({ ...prev, service: s.title }));
                       open('process');
                     }}
                   >
@@ -563,10 +636,10 @@ ${form.message}
           <button
             className="primary"
             onClick={() => {
-              setForm({
-                ...form,
+              setForm(prev => ({
+                ...prev,
                 service: 'Similarity checking and report interpretation'
-              });
+              }));
               open('process');
             }}
           >
@@ -661,7 +734,7 @@ ${form.message}
                   <option value="">Select discipline</option>
 
                   {disciplines.map(d => (
-                    <option key={d}>{d}</option>
+                    <option key={d} value={d}>{d}</option>
                   ))}
 
                 </select>
@@ -676,7 +749,7 @@ ${form.message}
                 <option value="">Select service</option>
 
                 {services.map(s => (
-                  <option key={s.title}>{s.title}</option>
+                  <option key={s.title} value={s.title}>{s.title}</option>
                 ))}
 
               </select>
@@ -689,17 +762,8 @@ ${form.message}
                 placeholder="Briefly describe your research requirement..."
               />
 
-              <button className="primary" type="submit">
-                Send enquiry <Send size={15} />
-              </button>
-
-              {sent && (
-                <small>
-                  Your email application should open with the enquiry
-                  details. Please review and send the email from your
-                  email application.
-                </small>
-              )}
+              {submitButton()}
+              {submissionStatus}
 
             </form>
 
@@ -714,10 +778,7 @@ ${form.message}
 
         <div className="footerBrand">
 
-          <img
-            src="/phoenix-emblem.png"
-            alt="ST Research Academy Phoenix"
-          />
+          <AcademyMark size={55} />
 
           <span>
             <b>ST RESEARCH ACADEMY</b>
@@ -767,7 +828,7 @@ ${form.message}
 
         <div
           className="modalShade"
-          onClick={() => setModal('')}
+          onClick={closeModal}
         >
 
           <div
@@ -777,7 +838,9 @@ ${form.message}
 
             <button
               className="close"
-              onClick={() => setModal('')}
+              onClick={closeModal}
+              type="button"
+              aria-label="Close application form"
             >
               <X />
             </button>
@@ -834,7 +897,7 @@ ${form.message}
                 <option value="">Select discipline</option>
 
                 {disciplines.map(d => (
-                  <option key={d}>{d}</option>
+                  <option key={d} value={d}>{d}</option>
                 ))}
 
               </select>
@@ -847,7 +910,7 @@ ${form.message}
                 <option value="">Select required service</option>
 
                 {services.map(s => (
-                  <option key={s.title}>{s.title}</option>
+                  <option key={s.title} value={s.title}>{s.title}</option>
                 ))}
 
               </select>
@@ -860,16 +923,8 @@ ${form.message}
                 placeholder="Research title / requirement / target journal..."
               />
 
-              <button className="primary" type="submit">
-                Continue by email <Send size={15} />
-              </button>
-
-              {sent && (
-                <small>
-                  Your email application should open. Please review
-                  and send the enquiry.
-                </small>
-              )}
+              {submitButton('Submit application')}
+              {submissionStatus}
 
               <a
                 className="waModal"
